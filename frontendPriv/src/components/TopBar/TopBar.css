@@ -39,10 +39,10 @@
 }
 
 .icon-button {
-  background-color: #FAD1E4;
+  background-color: #28c23a;
   padding: 10px;
   border-radius: 50%;
-  color: #D696BF;
+  color: #28c23a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -51,7 +51,7 @@
 }
 
 .icon-button:hover {
-  background-color: #d47a9a;
+  background-color: #28c23a;
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(212, 122, 154, 0.3);
 }
@@ -79,7 +79,7 @@
   border: none;
   font-size: 21px;
   padding-right:12%;
-  color: rgba(214, 150, 191, 0.5);
+  color: rgba(14, 87, 29, 0.67);
   cursor: pointer;
   margin-left: auto;
 }
