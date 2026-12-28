@@ -1,4 +1,4 @@
-import Inventory from "../models/Inventory.js";
+import Inventory from "../models/Products.js";
 import { v2 as cloudinary } from "cloudinary";
 
 const uploadImageToCloudinary = async (file) => {
