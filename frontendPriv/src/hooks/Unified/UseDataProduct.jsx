@@ -8,24 +8,21 @@ export const useDataProduct = () => {
   const [selectedProduct, setSelectedProduct] = useState(null);
 
   const fetchProducts = async () => {
-    try {
-      const res = await fetch(API_URL, {
+  try {
+    const res = await fetch(
+      `https://tractorimport.onrender.com/api/products?t=${Date.now()}`,
+      {
         credentials: "include",
-      });
+        cache: "no-store",
+      }
+    );
+    const data = await res.json();
+    setProducts(data);
+  } catch (error) {
+    console.error("Error al obtener productos:", error);
+  }
+};
 
-      if (!res.ok) throw new Error("Error al obtener productos");
-
-      const data = await res.json();
-      setProducts(data);
-    } catch (error) {
-      Swal.fire({
-        icon: "error",
-        title: "Error al obtener productos",
-        text: error.message || "Error desconocido",
-        confirmButtonColor: "#d6336c",
-      });
-    }
-  };
 
   const deleteProduct = async (id) => {
     try {

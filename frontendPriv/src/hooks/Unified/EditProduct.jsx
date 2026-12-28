@@ -66,10 +66,14 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
   useEffect(() => {
     const loadProduct = async () => {
       try {
-        const res = await fetch(
-          `https://tractorimport.onrender.com/api/products/${productId}`,
-          { credentials: "include" }
-        );
+      const res = await fetch(
+  `https://tractorimport.onrender.com/api/products/${productId}?t=${Date.now()}`,
+  {
+    credentials: "include",
+    cache: "no-store",
+  }
+);
+
 
         if (!res.ok) throw new Error("No se pudo cargar la maquinaria");
         const data = await res.json();
