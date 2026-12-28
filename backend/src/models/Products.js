@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-const inventorySchema = new mongoose.Schema(
+const productSchema = new mongoose.Schema(
   {
     nombreMaquinaria: {
       type: String,
@@ -87,4 +87,4 @@ const inventorySchema = new mongoose.Schema(
   }
 );
 
-export default mongoose.model("Inventory", inventorySchema);
+export default mongoose.model("Product", inventorySchema);
