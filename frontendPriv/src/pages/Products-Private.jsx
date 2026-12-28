@@ -267,12 +267,28 @@ const Products = () => {
                           <strong>${formatCurrency(item.costoMaquinaria)}</strong>
                         </div>
                         <div className="financial-row">
-                          <span>Costo Transporte:</span>
-                          <strong>${formatCurrency(item.costoTransporte)}</strong>
+                          <span>Costo Transporte Origen:</span>
+                          <strong>${formatCurrency(item.costoTransporteOrigen)}</strong>
                         </div>
                         <div className="financial-row">
-                          <span>Impuestos:</span>
-                          <strong>${formatCurrency(item.impuestoPagado)}</strong>
+                          <span>Costo Transporte Marítimo:</span>
+                          <strong>${formatCurrency(item.costoTransporteMaritimo)}</strong>
+                        </div>
+                        <div className="financial-row">
+                          <span>Impuestos Trámites Aduaneros:</span>
+                          <strong>${formatCurrency(item.impuestosTramitesAduaneros)}</strong>
+                        </div>
+                        <div className="financial-row">
+                          <span>Costos Trámites Aduaneros:</span>
+                          <strong>${formatCurrency(item.costosTramitesAduaneros)}</strong>
+                        </div>
+                        <div className="financial-row">
+                          <span>Transporte Local:</span>
+                          <strong>${formatCurrency(item.transporteLocal)}</strong>
+                        </div>
+                        <div className="financial-row">
+                          <span>Costo de Descarga Destino Final:</span>
+                          <strong>${formatCurrency(item.costoDescargaDestinoFinal)}</strong>
                         </div>
                         <div className="financial-row total">
                           <span>Precio Final:</span>

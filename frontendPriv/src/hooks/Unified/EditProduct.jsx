@@ -10,15 +10,18 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
     nombreMaquinaria: "",
     numeroContenedor: "",
     costoMaquinaria: "",
-    impuestoPagado: "",
-    costoTransporte: "",
+    costoTransporteOrigen: "",
+    costoTransporteMaritimo: "",
+    impuestosTramitesAduaneros: "",
+    costosTramitesAduaneros: "",
+    transporteLocal: "",
+    costoDescargaDestinoFinal: "",
     precioFinal: "",
     fechaCompra: "",
     descripcion: "",
     observaciones: "",
   });
 
-  // Estado para UNA sola imagen
   const [previewImage, setPreviewImage] = useState(null);
 
   const handleOpenPicker = () => {
@@ -79,16 +82,21 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
           nombreMaquinaria: data.nombreMaquinaria || data.name || "",
           numeroContenedor: data.numeroContenedor || "",
           costoMaquinaria: formatNumberWithCommas(data.costoMaquinaria),
-          impuestoPagado: formatNumberWithCommas(data.impuestoPagado),
-          costoTransporte: formatNumberWithCommas(data.costoTransporte),
+          costoTransporteOrigen: formatNumberWithCommas(data.costoTransporteOrigen),
+          costoTransporteMaritimo: formatNumberWithCommas(data.costoTransporteMaritimo),
+          impuestosTramitesAduaneros: formatNumberWithCommas(data.impuestosTramitesAduaneros),
+          costosTramitesAduaneros: formatNumberWithCommas(data.costosTramitesAduaneros),
+          transporteLocal: formatNumberWithCommas(data.transporteLocal),
+          costoDescargaDestinoFinal: formatNumberWithCommas(data.costoDescargaDestinoFinal),
           precioFinal: formatNumberWithCommas(data.precioFinal ?? data.price),
           fechaCompra: formattedDate,
           descripcion: data.descripcion || data.description || "",
           observaciones: data.observaciones || "",
         });
 
-        // Cargar imagen única
-        const imgSrc = data.imagenUrl || (Array.isArray(data.images) && data.images.length > 0 ? data.images[0] : null);
+        const imgSrc =
+          data.imagenUrl ||
+          (Array.isArray(data.images) && data.images.length > 0 ? data.images[0] : null);
 
         if (imgSrc) {
           setPreviewImage({ url: imgSrc, isNew: false });
@@ -142,7 +150,6 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
     }));
   };
 
-  // Seleccionar o reemplazar la imagen única
   const handleImageClick = () => {
     const input = document.createElement("input");
     input.type = "file";
@@ -162,7 +169,6 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
     input.click();
   };
 
-  // Eliminar la imagen única
   const handleDeleteImage = () => {
     Swal.fire({
       title: "¿Eliminar esta imagen?",
@@ -193,33 +199,37 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
       form.append("nombreMaquinaria", formData.nombreMaquinaria.trim());
       form.append("numeroContenedor", formData.numeroContenedor.trim());
 
-      if (formData.fechaCompra) {
-        form.append("fechaCompra", formatLocalDate(formData.fechaCompra));
-      } else {
-        form.append("fechaCompra", "");
-      }
+      form.append(
+        "fechaCompra",
+        formData.fechaCompra ? formatLocalDate(formData.fechaCompra) : ""
+      );
 
       form.append("descripcion", formData.descripcion.trim());
       form.append("observaciones", formData.observaciones.trim());
 
       form.append("costoMaquinaria", convertToNumber(formData.costoMaquinaria));
-      form.append("impuestoPagado", convertToNumber(formData.impuestoPagado));
-      form.append("costoTransporte", convertToNumber(formData.costoTransporte));
+      form.append("costoTransporteOrigen", convertToNumber(formData.costoTransporteOrigen));
+      form.append("costoTransporteMaritimo", convertToNumber(formData.costoTransporteMaritimo));
+      form.append("impuestosTramitesAduaneros", convertToNumber(formData.impuestosTramitesAduaneros));
+      form.append("costosTramitesAduaneros", convertToNumber(formData.costosTramitesAduaneros));
+      form.append("transporteLocal", convertToNumber(formData.transporteLocal));
+      form.append("costoDescargaDestinoFinal", convertToNumber(formData.costoDescargaDestinoFinal));
       form.append("precioFinal", convertToNumber(formData.precioFinal));
 
- // Dentro de handleSubmit en EditProduct.jsx
+      if (!previewImage) {
+        form.append("imagenUrl", "");
+        form.append("existingImages", JSON.stringify([]));
+      } else if (!previewImage.isNew) {
+        form.append("imagenUrl", previewImage.url);
+        form.append("existingImages", JSON.stringify([previewImage.url]));
+      } else {
+        form.append("imagenUrl", "");
+        form.append("existingImages", JSON.stringify([]));
+        form.append("image", previewImage.file);
+        form.append("images", previewImage.file);
+        form.append("file", previewImage.file);
+      }
 
-if (!previewImage) {
-  // 1. SI SE ELIMINÓ LA IMAGEN EN EL MODAL:
-  form.append("imagenUrl", "");
-} else if (!previewImage.isNew) {
-  // 2. SI CONSERVA LA IMAGEN PREVIA:
-  form.append("imagenUrl", previewImage.url);
-} else {
-  // 3. SI SUBIÓ UNA FOTO NUEVA DESDE EL DISPOSITIVO:
-  form.append("imagenUrl", "");
-  form.append("image", previewImage.file); // Coincide exactamente con upload.single("image")
-}
       const res = await fetch(
         `https://tractorimport.onrender.com/api/products/${productId}`,
         {
@@ -309,12 +319,12 @@ if (!previewImage) {
             </div>
 
             <div className="land-field-group">
-              <label>Impuesto Pagado ($)</label>
+              <label>Costo Transporte Origen ($)</label>
               <input
                 type="text"
                 inputMode="decimal"
-                name="impuestoPagado"
-                value={formData.impuestoPagado}
+                name="costoTransporteOrigen"
+                value={formData.costoTransporteOrigen}
                 onChange={handleNumberInputChange}
                 placeholder="0.00"
                 className="land-input-field"
@@ -322,12 +332,64 @@ if (!previewImage) {
             </div>
 
             <div className="land-field-group">
-              <label>Costo de Transporte ($)</label>
+              <label>Costo Transporte Marítimo ($)</label>
               <input
                 type="text"
                 inputMode="decimal"
-                name="costoTransporte"
-                value={formData.costoTransporte}
+                name="costoTransporteMaritimo"
+                value={formData.costoTransporteMaritimo}
+                onChange={handleNumberInputChange}
+                placeholder="0.00"
+                className="land-input-field"
+              />
+            </div>
+
+            <div className="land-field-group">
+              <label>Impuestos Trámites Aduaneros ($)</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                name="impuestosTramitesAduaneros"
+                value={formData.impuestosTramitesAduaneros}
+                onChange={handleNumberInputChange}
+                placeholder="0.00"
+                className="land-input-field"
+              />
+            </div>
+
+            <div className="land-field-group">
+              <label>Costos Trámites Aduaneros ($)</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                name="costosTramitesAduaneros"
+                value={formData.costosTramitesAduaneros}
+                onChange={handleNumberInputChange}
+                placeholder="0.00"
+                className="land-input-field"
+              />
+            </div>
+
+            <div className="land-field-group">
+              <label>Transporte Local ($)</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                name="transporteLocal"
+                value={formData.transporteLocal}
+                onChange={handleNumberInputChange}
+                placeholder="0.00"
+                className="land-input-field"
+              />
+            </div>
+
+            <div className="land-field-group">
+              <label>Costo de Descarga Destino Final ($)</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                name="costoDescargaDestinoFinal"
+                value={formData.costoDescargaDestinoFinal}
                 onChange={handleNumberInputChange}
                 placeholder="0.00"
                 className="land-input-field"
@@ -348,7 +410,7 @@ if (!previewImage) {
             </div>
 
             <div className="land-field-group">
-              <label>Fecha de Compra</label>
+              <label>Fecha de Compra (Opcional)</label>
               <div style={{ position: "relative", width: "100%", cursor: "pointer" }}>
                 <input
                   ref={fechaCompraRef}

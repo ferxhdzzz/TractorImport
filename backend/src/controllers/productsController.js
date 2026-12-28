@@ -1,14 +1,49 @@
-import Inventory from "../models/Products.js";
+import Inventory from "../models/Inventory.js";
 import { v2 as cloudinary } from "cloudinary";
-import fs from "fs/promises";
 
-// Configuración de Cloudinary
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || "dosy4rouu",
-  api_key: process.env.CLOUDINARY_API_KEY || "712175425427873",
-  api_secret:
-    process.env.CLOUDINARY_API_SECRET || "Yk2vqXqQ6aknOrT7FCoqEiWw31d",
-});
+const uploadImageToCloudinary = async (file) => {
+  if (!file) return null;
+
+  if (file.path) {
+    const result = await cloudinary.uploader.upload(file.path, {
+      folder: "inventory",
+    });
+    return result.secure_url;
+  }
+
+  if (file.buffer) {
+    return await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        { folder: "inventory" },
+        (error, result) => {
+          if (error) return reject(error);
+          resolve(result.secure_url);
+        }
+      );
+      stream.end(file.buffer);
+    });
+  }
+
+  return null;
+};
+
+const extractUploadedFile = (req) => {
+  if (req.file) return req.file;
+  if (req.files) {
+    if (Array.isArray(req.files) && req.files.length > 0) {
+      return req.files[0];
+    }
+    if (typeof req.files === "object") {
+      const keys = Object.keys(req.files);
+      for (const key of keys) {
+        if (Array.isArray(req.files[key]) && req.files[key].length > 0) {
+          return req.files[key][0];
+        }
+      }
+    }
+  }
+  return null;
+};
 
 const inventoryController = {};
 
@@ -18,9 +53,10 @@ const inventoryController = {};
 inventoryController.getInventory = async (req, res) => {
   try {
     const items = await Inventory.find().sort({ createdAt: -1 });
-    res.json(items);
+    return res.status(200).json(items);
   } catch (error) {
-    res.status(500).json({
+    console.error("Error al obtener el inventario:", error);
+    return res.status(500).json({
       message: "Error al obtener el inventario",
       error: error.message,
     });
@@ -28,21 +64,20 @@ inventoryController.getInventory = async (req, res) => {
 };
 
 // =====================================================
-// OBTENER INVENTARIO POR ID
+// OBTENER UN ELEMENTO POR ID
 // =====================================================
 inventoryController.getInventoryById = async (req, res) => {
   try {
     const item = await Inventory.findById(req.params.id);
-
     if (!item) {
       return res.status(404).json({
-        message: "Elemento no encontrado en el inventario",
+        message: "Elemento de inventario no encontrado",
       });
     }
-
-    res.json(item);
+    return res.status(200).json(item);
   } catch (error) {
-    res.status(400).json({
+    console.error("Error al obtener el elemento:", error);
+    return res.status(500).json({
       message: "Error al obtener el elemento",
       error: error.message,
     });
@@ -50,101 +85,66 @@ inventoryController.getInventoryById = async (req, res) => {
 };
 
 // =====================================================
-// FUNCIÓN PARA SUBIR IMAGEN A CLOUDINARY
-// =====================================================
-const uploadImageToCloudinary = async (file) => {
-  if (!file || !file.path) return "";
-
-  try {
-    const result = await cloudinary.uploader.upload(file.path, {
-      folder: "inventory",
-      allowed_formats: ["png", "jpg", "jpeg", "webp"],
-      quality: "auto:best",
-      resource_type: "image",
-    });
-
-    // Eliminar archivo temporal local
-    await fs.unlink(file.path).catch(() => {});
-
-    return result.secure_url;
-  } catch (error) {
-    await fs.unlink(file.path).catch(() => {});
-    throw error;
-  }
-};
-
-// =====================================================
-// CREAR ELEMENTO EN EL INVENTARIO (TODOS LOS CAMPOS OPCIONALES)
+// CREAR INVENTARIO
 // =====================================================
 inventoryController.createInventory = async (req, res) => {
-  const {
-    nombreMaquinaria,
-    descripcion,
-    costoMaquinaria,
-    numeroContenedor,
-    fechaCompra,
-    impuestoPagado,
-    costoTransporte,
-    precioFinal,
-    observaciones,
-  } = req.body;
-
   try {
-    const costoNum = costoMaquinaria != null && costoMaquinaria !== "" ? Number(costoMaquinaria) || 0 : 0;
-    const impuestoNum = Number(impuestoPagado) || 0;
-    const transporteNum = Number(costoTransporte) || 0;
+    const body = { ...req.body };
+    const uploadedFile = extractUploadedFile(req);
 
-    if (costoNum < 0) {
-      return res.status(400).json({
-        message: "El costo de la maquinaria debe ser un número mayor o igual a 0",
-      });
+    let imagenUrl = "";
+    let images = [];
+
+    if (uploadedFile) {
+      const url = await uploadImageToCloudinary(uploadedFile);
+      if (url) {
+        imagenUrl = url;
+        images = [url];
+      }
     }
 
-    // MANEJO DE UNA SOLA IMAGEN
-    let imageUrl = "";
+    const newItem = new Inventory({
+      nombreMaquinaria: body.nombreMaquinaria?.trim() || "",
+      numeroContenedor: body.numeroContenedor?.trim() || "",
+      fechaCompra:
+        body.fechaCompra && body.fechaCompra !== "" && body.fechaCompra !== "null"
+          ? body.fechaCompra
+          : null,
+      descripcion: body.descripcion?.trim() || "",
+      observaciones: body.observaciones?.trim() || "",
 
-    if (req.file) {
-      // Subir el archivo físico procesado por upload.single("image")
-      const uploadedUrl = await uploadImageToCloudinary(req.file);
-      if (uploadedUrl) imageUrl = uploadedUrl;
-    } else if (req.body.imagenUrl) {
-      imageUrl = req.body.imagenUrl.trim();
-    }
+      costoMaquinaria: Number(body.costoMaquinaria) || 0,
 
-    const finalValue =
-      precioFinal !== undefined && precioFinal !== null && precioFinal !== ""
-        ? Number(precioFinal) || 0
-        : costoNum + impuestoNum + transporteNum;
+      // Nuevos campos en orden
+      costoTransporteOrigen: Number(body.costoTransporteOrigen) || 0,
+      costoTransporteMaritimo: Number(body.costoTransporteMaritimo) || 0,
+      impuestosTramitesAduaneros: Number(body.impuestosTramitesAduaneros) || 0,
+      costosTramitesAduaneros: Number(body.costosTramitesAduaneros) || 0,
+      transporteLocal: Number(body.transporteLocal) || 0,
+      costoDescargaDestinoFinal: Number(body.costoDescargaDestinoFinal) || 0,
 
-    const newInventory = new Inventory({
-      nombreMaquinaria: nombreMaquinaria ? nombreMaquinaria.trim() : "",
-      descripcion: descripcion ? descripcion.trim() : "",
-      costoMaquinaria: costoNum,
-      numeroContenedor: numeroContenedor ? numeroContenedor.trim() : "",
-      fechaCompra: fechaCompra || null,
-      impuestoPagado: impuestoNum,
-      costoTransporte: transporteNum,
-      precioFinal: isNaN(finalValue) ? 0 : finalValue,
-      observaciones: observaciones ? observaciones.trim() : "",
-      imagenUrl: imageUrl,
+      impuestoPagado: Number(body.impuestoPagado) || 0,
+      costoTransporte: Number(body.costoTransporte) || 0,
+      precioFinal: Number(body.precioFinal) || 0,
+
+      imagenUrl,
+      images,
+      status: body.status || "disponible",
     });
 
-    const savedInventory = await newInventory.save();
-
-    res.status(201).json(savedInventory);
+    const saved = await newItem.save();
+    return res.status(201).json(saved);
   } catch (error) {
-    console.error("Error al crear elemento en el inventario:", error);
-
-    res.status(500).json({
-      message: "Error al crear elemento en el inventario",
+    console.error("Error al crear inventario:", error);
+    return res.status(500).json({
+      message: "Error al crear la maquinaria",
       error: error.message,
     });
   }
 };
 
-
 // =====================================================
-// ACTUALIZAR INVENTARIO (REEMPLAZAR / ELIMINAR FOTO ÚNICA)
+// ACTUALIZAR INVENTARIO
 // =====================================================
 inventoryController.updateInventory = async (req, res) => {
   const { id } = req.params;
@@ -159,72 +159,119 @@ inventoryController.updateInventory = async (req, res) => {
       });
     }
 
-    // 1. CAMPOS NUMÉRICOS
-    if (updates.costoMaquinaria !== undefined) item.costoMaquinaria = Number(updates.costoMaquinaria) || 0;
-    if (updates.impuestoPagado !== undefined) item.impuestoPagado = Number(updates.impuestoPagado) || 0;
-    if (updates.costoTransporte !== undefined) item.costoTransporte = Number(updates.costoTransporte) || 0;
-    if (updates.precioFinal !== undefined) item.precioFinal = Number(updates.precioFinal) || 0;
+    // CAMPOS NUMÉRICOS
+    if (updates.costoMaquinaria !== undefined) {
+      item.costoMaquinaria = Number(updates.costoMaquinaria) || 0;
+    }
 
-    // 2. CAMPOS DE TEXTO Y FECHA
-    if (updates.nombreMaquinaria !== undefined) item.nombreMaquinaria = updates.nombreMaquinaria.trim();
-    if (updates.numeroContenedor !== undefined) item.numeroContenedor = updates.numeroContenedor.trim();
-    if (updates.fechaCompra !== undefined) item.fechaCompra = updates.fechaCompra || null;
-    if (updates.descripcion !== undefined) item.descripcion = updates.descripcion.trim();
-    if (updates.observaciones !== undefined) item.observaciones = updates.observaciones.trim();
+    // Nuevos campos en orden
+    if (updates.costoTransporteOrigen !== undefined) {
+      item.costoTransporteOrigen = Number(updates.costoTransporteOrigen) || 0;
+    }
+    if (updates.costoTransporteMaritimo !== undefined) {
+      item.costoTransporteMaritimo = Number(updates.costoTransporteMaritimo) || 0;
+    }
+    if (updates.impuestosTramitesAduaneros !== undefined) {
+      item.impuestosTramitesAduaneros = Number(updates.impuestosTramitesAduaneros) || 0;
+    }
+    if (updates.costosTramitesAduaneros !== undefined) {
+      item.costosTramitesAduaneros = Number(updates.costosTramitesAduaneros) || 0;
+    }
+    if (updates.transporteLocal !== undefined) {
+      item.transporteLocal = Number(updates.transporteLocal) || 0;
+    }
+    if (updates.costoDescargaDestinoFinal !== undefined) {
+      item.costoDescargaDestinoFinal = Number(updates.costoDescargaDestinoFinal) || 0;
+    }
 
-    // 3. ARCHIVO SUBIDO POR MULTER (req.file)
-    const uploadedFile = req.file;
+    if (updates.impuestoPagado !== undefined) {
+      item.impuestoPagado = Number(updates.impuestoPagado) || 0;
+    }
+    if (updates.costoTransporte !== undefined) {
+      item.costoTransporte = Number(updates.costoTransporte) || 0;
+    }
+    if (updates.precioFinal !== undefined) {
+      item.precioFinal = Number(updates.precioFinal) || 0;
+    }
 
-    // 4. LÓGICA DE IMAGEN ÚNICA
+    // CAMPOS DE TEXTO Y FECHA (Opcional)
+    if (updates.nombreMaquinaria !== undefined) {
+      item.nombreMaquinaria = updates.nombreMaquinaria.trim();
+    }
+    if (updates.numeroContenedor !== undefined) {
+      item.numeroContenedor = updates.numeroContenedor.trim();
+    }
+    if (updates.fechaCompra !== undefined) {
+      item.fechaCompra =
+        updates.fechaCompra && updates.fechaCompra !== "" && updates.fechaCompra !== "null"
+          ? updates.fechaCompra
+          : null;
+    }
+    if (updates.descripcion !== undefined) {
+      item.descripcion = updates.descripcion.trim();
+    }
+    if (updates.observaciones !== undefined) {
+      item.observaciones = updates.observaciones.trim();
+    }
+    if (updates.status !== undefined) {
+      item.status = updates.status;
+    }
+
+    // IMAGEN ÚNICA
+    const uploadedFile = extractUploadedFile(req);
+
     if (uploadedFile) {
-      // Subir archivo nuevo a Cloudinary
       const uploadedUrl = await uploadImageToCloudinary(uploadedFile);
       if (uploadedUrl) {
         item.imagenUrl = uploadedUrl;
+        item.images = [uploadedUrl];
       }
     } else if (updates.imagenUrl !== undefined) {
-      // Mantiene la URL existente o la limpia si viene ""
-      item.imagenUrl = String(updates.imagenUrl).trim();
+      const cleanUrl = String(updates.imagenUrl).trim();
+      item.imagenUrl = cleanUrl;
+      item.images = cleanUrl ? [cleanUrl] : [];
+    } else if (updates.existingImages !== undefined) {
+      try {
+        const parsed =
+          typeof updates.existingImages === "string"
+            ? JSON.parse(updates.existingImages)
+            : updates.existingImages;
+        const validList = Array.isArray(parsed) ? parsed : [];
+        item.imagenUrl = validList.length > 0 ? validList[0] : "";
+        item.images = validList;
+      } catch (e) {
+        item.imagenUrl = "";
+        item.images = [];
+      }
     }
 
-    // ELIMINAR EL ARRAY OBSOLETO 'images' EN MONGO DB
-    item.set("images", undefined);
-
     const updatedInventory = await item.save();
-
     return res.status(200).json(updatedInventory);
   } catch (error) {
     console.error("Error al actualizar el inventario:", error);
-
     return res.status(500).json({
       message: "Error al actualizar el inventario",
       error: error.message,
     });
   }
 };
+
 // =====================================================
 // ELIMINAR INVENTARIO
 // =====================================================
 inventoryController.deleteInventory = async (req, res) => {
-  const { id } = req.params;
-
   try {
-    const item = await Inventory.findById(id);
-
-    if (!item) {
+    const deleted = await Inventory.findByIdAndDelete(req.params.id);
+    if (!deleted) {
       return res.status(404).json({
         message: "Elemento de inventario no encontrado",
       });
     }
-
-    await item.deleteOne();
-
-    res.status(200).json({
-      message: "Elemento de inventario eliminado exitosamente",
-    });
+    return res.status(200).json({ message: "Elemento eliminado correctamente" });
   } catch (error) {
-    res.status(500).json({
-      message: "Error al eliminar el elemento del inventario",
+    console.error("Error al eliminar inventario:", error);
+    return res.status(500).json({
+      message: "Error al eliminar el inventario",
       error: error.message,
     });
   }

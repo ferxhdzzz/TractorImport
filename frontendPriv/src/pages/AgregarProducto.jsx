@@ -14,11 +14,20 @@ export default function AddInventoryPage() {
     descripcion: "",
     costoMaquinaria: "",
     numeroContenedor: "",
-    fechaCompra: new Date().toISOString().split("T")[0],
-    impuestoPagado: "",
-    costoTransporte: "",
+    fechaCompra: "", // Opcional
+    // 6 nuevos campos en orden
+    costoTransporteOrigen: "",
+    costoTransporteMaritimo: "",
+    impuestosTramitesAduaneros: "",
+    costosTramitesAduaneros: "",
+    transporteLocal: "",
+    costoDescargaDestinoFinal: "",
+    precioFinal: "", // Editable manualmente o calculado automáticamente
     observaciones: "",
   });
+
+  // Controla si el usuario editó manualmente el precio final
+  const [isPrecioManual, setIsPrecioManual] = useState(false);
 
   // Estado para manejar UNA SOLA imagen física
   const [imageFile, setImageFile] = useState(null);
@@ -48,7 +57,7 @@ export default function AddInventoryPage() {
     return Number(String(value).replace(/,/g, "")) || 0;
   };
 
-  // Formatear números con comas para la vista (Ej: 13500 -> "13,500.00")
+  // Formatear números con comas para la vista (Ej: 13500 -> "13,500")
   const formatNumberWithCommas = (val) => {
     if (val === undefined || val === null || val === "") return "";
     const clean = String(val).replace(/,/g, "");
@@ -65,12 +74,44 @@ export default function AddInventoryPage() {
       : integerPart;
   };
 
+  // Sumar los 7 campos de costo
+  const calcularTotal = (data) => {
+    return (
+      convertToNumber(data.costoMaquinaria) +
+      convertToNumber(data.costoTransporteOrigen) +
+      convertToNumber(data.costoTransporteMaritimo) +
+      convertToNumber(data.impuestosTramitesAduaneros) +
+      convertToNumber(data.costosTramitesAduaneros) +
+      convertToNumber(data.transporteLocal) +
+      convertToNumber(data.costoDescargaDestinoFinal)
+    );
+  };
+
   // Formatear campos numéricos con comas en tiempo real
   const handleNumberInputChange = (e) => {
     const { name, value } = e.target;
 
     if (value === "") {
-      setFormData((prev) => ({ ...prev, [name]: "" }));
+      if (name === "precioFinal") {
+        // Si borra el precio final, vuelve al modo automático
+        setIsPrecioManual(false);
+        setFormData((prev) => {
+          const total = calcularTotal(prev);
+          return {
+            ...prev,
+            precioFinal: total > 0 ? formatNumberWithCommas(total) : "",
+          };
+        });
+      } else {
+        setFormData((prev) => {
+          const updated = { ...prev, [name]: "" };
+          if (!isPrecioManual) {
+            const total = calcularTotal(updated);
+            updated.precioFinal = total > 0 ? formatNumberWithCommas(total) : "";
+          }
+          return updated;
+        });
+      }
       return;
     }
 
@@ -89,17 +130,34 @@ export default function AddInventoryPage() {
         ? `${integerPart}.${decimalPart.slice(0, 2)}`
         : integerPart;
 
-    setFormData((prev) => ({
-      ...prev,
-      [name]: formattedValue,
-    }));
+    if (name === "precioFinal") {
+      // Si el usuario escribe directamente en Precio Final, activamos modo manual
+      setIsPrecioManual(true);
+      setFormData((prev) => ({
+        ...prev,
+        precioFinal: formattedValue,
+      }));
+    } else {
+      setFormData((prev) => {
+        const updated = { ...prev, [name]: formattedValue };
+        if (!isPrecioManual) {
+          const total = calcularTotal(updated);
+          updated.precioFinal = total > 0 ? formatNumberWithCommas(total) : "";
+        }
+        return updated;
+      });
+    }
   };
 
-  // Cálculo Dinámico en Tiempo Real del Precio Final
+  // Valores numéricos para enviar al backend
   const costoMaq = convertToNumber(formData.costoMaquinaria);
-  const impuesto = convertToNumber(formData.impuestoPagado);
-  const transporte = convertToNumber(formData.costoTransporte);
-  const precioFinalCalculado = costoMaq + impuesto + transporte;
+  const transpOrigen = convertToNumber(formData.costoTransporteOrigen);
+  const transpMaritimo = convertToNumber(formData.costoTransporteMaritimo);
+  const impuestosAduana = convertToNumber(formData.impuestosTramitesAduaneros);
+  const costosAduana = convertToNumber(formData.costosTramitesAduaneros);
+  const transpLocal = convertToNumber(formData.transporteLocal);
+  const descargaFinal = convertToNumber(formData.costoDescargaDestinoFinal);
+  const precioFinalEnvio = convertToNumber(formData.precioFinal);
 
   // Seleccionar la imagen única
   const handleImageUpload = (e) => {
@@ -141,20 +199,28 @@ export default function AddInventoryPage() {
       formData.descripcion ? formData.descripcion.trim() : ""
     );
 
-    data.append("costoMaquinaria", costoMaq);
-
     data.append(
       "numeroContenedor",
       formData.numeroContenedor ? formData.numeroContenedor.trim() : ""
     );
 
-    if (formData.fechaCompra) {
-      data.append("fechaCompra", formatLocalDate(formData.fechaCompra));
-    }
+    // Fecha de compra opcional
+    data.append(
+      "fechaCompra",
+      formData.fechaCompra ? formatLocalDate(formData.fechaCompra) : ""
+    );
 
-    data.append("impuestoPagado", impuesto);
-    data.append("costoTransporte", transporte);
-    data.append("precioFinal", precioFinalCalculado);
+    data.append("costoMaquinaria", costoMaq);
+
+    // 6 nuevos campos en orden
+    data.append("costoTransporteOrigen", transpOrigen);
+    data.append("costoTransporteMaritimo", transpMaritimo);
+    data.append("impuestosTramitesAduaneros", impuestosAduana);
+    data.append("costosTramitesAduaneros", costosAduana);
+    data.append("transporteLocal", transpLocal);
+    data.append("costoDescargaDestinoFinal", descargaFinal);
+
+    data.append("precioFinal", precioFinalEnvio);
 
     data.append(
       "observaciones",
@@ -193,11 +259,17 @@ export default function AddInventoryPage() {
         descripcion: "",
         costoMaquinaria: "",
         numeroContenedor: "",
-        fechaCompra: new Date().toISOString().split("T")[0],
-        impuestoPagado: "",
-        costoTransporte: "",
+        fechaCompra: "",
+        costoTransporteOrigen: "",
+        costoTransporteMaritimo: "",
+        impuestosTramitesAduaneros: "",
+        costosTramitesAduaneros: "",
+        transporteLocal: "",
+        costoDescargaDestinoFinal: "",
+        precioFinal: "",
         observaciones: "",
       });
+      setIsPrecioManual(false);
       setImageFile(null);
     } catch (error) {
       setLoading(false);
@@ -251,9 +323,9 @@ export default function AddInventoryPage() {
                 />
               </div>
 
-              {/* Fecha de Compra */}
+              {/* Fecha de Compra (Opcional) */}
               <div className="form-group">
-                <label>Fecha de Compra</label>
+                <label>Fecha de Compra (Opcional)</label>
                 <div
                   className="date-input-wrapper"
                   style={{
@@ -321,39 +393,96 @@ export default function AddInventoryPage() {
                 />
               </div>
 
-              {/* Impuesto Pagado */}
+              {/* 1. Costo Transporte Origen */}
               <div className="form-group">
-                <label>Impuesto Pagado ($)</label>
+                <label>Costo Transporte Origen ($)</label>
                 <input
                   type="text"
                   inputMode="decimal"
-                  name="impuestoPagado"
+                  name="costoTransporteOrigen"
                   placeholder="0.00"
-                  value={formData.impuestoPagado}
+                  value={formData.costoTransporteOrigen}
                   onChange={handleNumberInputChange}
                 />
               </div>
 
-              {/* Costo Transporte */}
+              {/* 2. Costo Transporte Marítimo */}
               <div className="form-group">
-                <label>Costo Transporte ($)</label>
+                <label>Costo Transporte Marítimo ($)</label>
                 <input
                   type="text"
                   inputMode="decimal"
-                  name="costoTransporte"
+                  name="costoTransporteMaritimo"
                   placeholder="0.00"
-                  value={formData.costoTransporte}
+                  value={formData.costoTransporteMaritimo}
                   onChange={handleNumberInputChange}
                 />
               </div>
 
-              {/* Precio Final Calculado */}
+              {/* 3. Impuestos Trámites Aduaneros */}
               <div className="form-group">
-                <label>Precio Final Calculado ($)</label>
+                <label>Impuestos Trámites Aduaneros ($)</label>
                 <input
                   type="text"
-                  readOnly
-                  value={`$${formatNumberWithCommas(precioFinalCalculado)}`}
+                  inputMode="decimal"
+                  name="impuestosTramitesAduaneros"
+                  placeholder="0.00"
+                  value={formData.impuestosTramitesAduaneros}
+                  onChange={handleNumberInputChange}
+                />
+              </div>
+            </div>
+
+            <div className="form-row">
+              {/* 4. Costos Trámites Aduaneros */}
+              <div className="form-group">
+                <label>Costos Trámites Aduaneros ($)</label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  name="costosTramitesAduaneros"
+                  placeholder="0.00"
+                  value={formData.costosTramitesAduaneros}
+                  onChange={handleNumberInputChange}
+                />
+              </div>
+
+              {/* 5. Transporte Local */}
+              <div className="form-group">
+                <label>Transporte Local ($)</label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  name="transporteLocal"
+                  placeholder="0.00"
+                  value={formData.transporteLocal}
+                  onChange={handleNumberInputChange}
+                />
+              </div>
+
+              {/* 6. Costo de Descarga Destino Final */}
+              <div className="form-group">
+                <label>Costo de Descarga Destino Final ($)</label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  name="costoDescargaDestinoFinal"
+                  placeholder="0.00"
+                  value={formData.costoDescargaDestinoFinal}
+                  onChange={handleNumberInputChange}
+                />
+              </div>
+
+              {/* Precio Final (Calculado automáticamente, pero editable) */}
+              <div className="form-group">
+                <label>Precio Final ($)</label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  name="precioFinal"
+                  placeholder="0.00"
+                  value={formData.precioFinal}
+                  onChange={handleNumberInputChange}
                   style={{
                     fontWeight: "bold",
                     color: "#059669",
