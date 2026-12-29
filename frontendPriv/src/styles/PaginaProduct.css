@@ -232,6 +232,11 @@
   border-radius: 12px;
 }
 
+.product-actions button {
+  color: #ffffff !important;
+}
+
+
 /* Responsividad */
 @media (max-width: 992px) {
   .product-card-body {
