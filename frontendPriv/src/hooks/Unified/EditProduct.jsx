@@ -348,7 +348,7 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
             </div>
 
             <div className="land-field-group">
-              <label>Impuestos Trámites Aduaneros ($)</label>
+              <label>Impuestos ($)</label>
               <input
                 type="text"
                 inputMode="decimal"

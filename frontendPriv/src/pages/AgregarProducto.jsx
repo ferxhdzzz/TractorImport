@@ -421,7 +421,7 @@ export default function AddInventoryPage() {
 
               {/* 3. Impuestos Trámites Aduaneros */}
               <div className="form-group">
-                <label>Impuestos Trámites Aduaneros ($)</label>
+                <label>Impuestos  ($)</label>
                 <input
                   type="text"
                   inputMode="decimal"

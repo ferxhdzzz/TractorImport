@@ -331,7 +331,7 @@ const Products = () => {
                           <strong>${formatCurrency(item.costoTransporteMaritimo)}</strong>
                         </div>
                         <div className="financial-row">
-                          <span>Impuestos Trámites Aduaneros:</span>
+                          <span>Impuestos :</span>
                           <strong>${formatCurrency(item.impuestosTramitesAduaneros)}</strong>
                         </div>
                         <div className="financial-row">
