@@ -193,7 +193,7 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
     });
   };
 
-  const handleSubmit = async (e) => {
+   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
@@ -230,8 +230,6 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
         form.append("imagenUrl", "");
         form.append("existingImages", JSON.stringify([]));
         form.append("image", previewImage.file);
-        form.append("images", previewImage.file);
-        form.append("file", previewImage.file);
       }
 
       const res = await fetch(
@@ -248,7 +246,7 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
       if (!res.ok) throw new Error(resJson.message || "Error al actualizar la maquinaria");
 
       if (typeof refreshProducts === "function") {
-        await refreshProducts();
+        await refreshProducts(resJson);
       }
 
       setLoading(false);
@@ -271,6 +269,7 @@ const EditProduct = ({ productId, onClose, refreshProducts }) => {
       });
     }
   };
+
 
   return (
     <div className="land-modal-overlay" onClick={onClose}>

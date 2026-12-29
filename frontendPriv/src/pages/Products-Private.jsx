@@ -1,9 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import Titulo from "../components/Componte-hook/Titulos";
 import SubTitulo from "../components/Componte-hook/SubTitulo";
-import Button from "../components/Componte-hook/Button";
 import Sidebar from "../components/Sidebar/Sidebar";
 import Topbar from "../components/TopBar/TopBar";
 import EditProduct from "../hooks/Unified/EditProduct";
@@ -11,10 +10,18 @@ import { useDataProduct } from "../hooks/Unified/UseDataProduct";
 
 import "../styles/PaginaProduct.css";
 
+const API_URL = "https://tractorimport.onrender.com/api/products";
+
 const Products = () => {
   const navigate = useNavigate();
-  const { products: inventory, deleteProduct: deleteInventory, fetchProducts: fetchInventory } = useDataProduct();
+  const {
+    products: inventory,
+    deleteProduct: deleteInventory,
+    fetchProducts: fetchInventory,
+  } = useDataProduct();
 
+  // Estado local para asegurar refresco inmediato sin caché (304)
+  const [localInventory, setLocalInventory] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [editingProductId, setEditingProductId] = useState(null);
 
@@ -25,7 +32,48 @@ const Products = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
-  const safeInventory = Array.isArray(inventory) ? inventory : [];
+  // Sincronizar cuando cambie el inventario del hook
+  useEffect(() => {
+    if (Array.isArray(inventory)) {
+      setLocalInventory(inventory);
+    }
+  }, [inventory]);
+
+  // Refresco sin caché (evita que otros navegadores muestren respuestas 304 viejas)
+  const handleRefreshProducts = useCallback(
+    async (updatedItem) => {
+      // Si EditProduct envía el registro recién actualizado, lo aplicamos al instante
+      if (updatedItem && updatedItem._id) {
+        setLocalInventory((prev) =>
+          prev.map((item) => (item._id === updatedItem._id ? updatedItem : item))
+        );
+      }
+
+      try {
+        const res = await fetch(`${API_URL}?t=${Date.now()}`, {
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            "Cache-Control": "no-cache",
+            Pragma: "no-cache",
+          },
+        });
+        if (res.ok) {
+          const freshData = await res.json();
+          if (Array.isArray(freshData)) {
+            setLocalInventory(freshData);
+          }
+        }
+      } catch (err) {
+        console.error("Error al refrescar el inventario:", err);
+      }
+
+      if (typeof fetchInventory === "function") {
+        fetchInventory();
+      }
+    },
+    [fetchInventory]
+  );
 
   // Función para formatear números a moneda con comas (Ej. 13500 -> "13,500.00")
   const formatCurrency = (amount) => {
@@ -91,7 +139,7 @@ const Products = () => {
   const handleMouseUp = () => setIsDragging(false);
 
   // Lógica de filtrado por búsqueda
-  const filteredInventory = safeInventory.filter((item) => {
+  const filteredInventory = localInventory.filter((item) => {
     const term = searchTerm.toLowerCase();
     const matchesName = item.nombreMaquinaria?.toLowerCase().includes(term);
     const matchesContainer = item.numeroContenedor?.toLowerCase().includes(term);
@@ -113,6 +161,9 @@ const Products = () => {
     if (result.isConfirmed) {
       try {
         await deleteInventory(id);
+        setLocalInventory((prev) => prev.filter((item) => item._id !== id));
+        await handleRefreshProducts();
+
         Swal.fire({
           icon: "success",
           title: "Maquinaria eliminada",
@@ -218,7 +269,9 @@ const Products = () => {
                 return (
                   <div key={item._id} className="product-card">
                     <div className="product-card-header">
-                      <h3 className="product-title">{item.nombreMaquinaria || "Maquinaria sin nombre"}</h3>
+                      <h3 className="product-title">
+                        {item.nombreMaquinaria || "Maquinaria sin nombre"}
+                      </h3>
                       <span className="product-date-badge">Compra: {fechaFormateada}</span>
                     </div>
 
@@ -232,7 +285,9 @@ const Products = () => {
                           }
                         }}
                         style={{ cursor: singleImgSrc ? "pointer" : "default" }}
-                        title={singleImgSrc ? "Haz clic para ver la imagen en grande" : "Sin imagen"}
+                        title={
+                          singleImgSrc ? "Haz clic para ver la imagen en grande" : "Sin imagen"
+                        }
                       >
                         {singleImgSrc ? (
                           <img
@@ -256,7 +311,8 @@ const Products = () => {
                           <strong>Serie:</strong> {item.numeroContenedor || "Sin numero de serie"}
                         </p>
                         <p>
-                          <strong>Descripción:</strong> {item.descripcion || "Sin descripción disponible."}
+                          <strong>Descripción:</strong>{" "}
+                          {item.descripcion || "Sin descripción disponible."}
                         </p>
                       </div>
 
@@ -304,18 +360,36 @@ const Products = () => {
                     )}
 
                     <div className="product-actions">
-                      <Button
+                      <button
+                        type="button"
                         onClick={() => setEditingProductId(item._id)}
-                        style={{ backgroundColor: "#4C8F3F", color: "#ffffff", borderRadius: "6px" }}
+                        style={{
+                          backgroundColor: "#4C8F3F",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "6px",
+                          padding: "8px 16px",
+                          fontWeight: "600",
+                          cursor: "pointer",
+                        }}
                       >
                         Editar
-                      </Button>
-                      <Button
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleDelete(item._id, item.nombreMaquinaria)}
-                        style={{ backgroundColor: "#dc3545", color: "#ffffff", borderRadius: "6px" }}
+                        style={{
+                          backgroundColor: "#dc3545",
+                          color: "#ffffff",
+                          border: "none",
+                          borderRadius: "6px",
+                          padding: "8px 16px",
+                          fontWeight: "600",
+                          cursor: "pointer",
+                        }}
                       >
                         Eliminar
-                      </Button>
+                      </button>
                     </div>
                   </div>
                 );
@@ -331,11 +405,9 @@ const Products = () => {
           productId={editingProductId}
           onClose={() => {
             setEditingProductId(null);
-            if (typeof fetchInventory === "function") {
-              fetchInventory();
-            }
+            handleRefreshProducts();
           }}
-          refreshProducts={fetchInventory}
+          refreshProducts={handleRefreshProducts}
         />
       )}
 
